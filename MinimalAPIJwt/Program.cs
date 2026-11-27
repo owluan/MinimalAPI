@@ -10,6 +10,12 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException("Configure Jwt:Key with at least 32 bytes outside source control.");
+}
+
 builder.Services.AddSwaggerGen(options => 
 {
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -47,7 +53,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidateIssuerSigningKey = true,
         ValidIssuer = builder.Configuration["Jwt:Issuer"],
         ValidAudience = builder.Configuration["Jwt:Audience"],
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
     };
 });
 
@@ -60,8 +66,8 @@ builder.Services.AddSingleton<IUserService, UserService>();
 var app = builder.Build();
 
 app.UseSwagger();
-app.UseAuthorization();
 app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/", () => "Hello World!")
     .ExcludeFromDescription();
@@ -117,7 +123,7 @@ IResult Login(UserLogin user, IUserService service)
             expires: DateTime.UtcNow.AddMinutes(60),
             notBefore: DateTime.UtcNow,
             signingCredentials: new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"])),
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
                 SecurityAlgorithms.HmacSha256)
         );
 
